@@ -99,8 +99,10 @@ try {
   assert.equal(sites.data.account, EMAIL);
   assert.deepEqual(
     sites.data.sites.map((s) => s.siteUrl),
-    ["sc-domain:cliente.es", "https://www.example.com/"],
+    ["sc-domain:cliente.es", "https://www.example.com/", "sc-creator-profile:youtube/UC123"],
   );
+  assert.deepEqual(sites.data.sites[2], { siteUrl: "sc-creator-profile:youtube/UC123", permission: "siteOwner", type: "platform", platform: "YOUTUBE", handle: "@rafavillaplana" });
+  assert.equal(sites.data.sites[0].type, "domain");
   step("browser approval completes the flow and the waiting call returns every property (unverified ones hidden)");
 
   const saved = JSON.parse(fs.readFileSync(TOKEN, "utf8"));
@@ -149,6 +151,32 @@ try {
   const maps = await call(client, "list_sitemaps", { siteUrl: site });
   assert.deepEqual(maps.data[0].contents, [{ type: "web", submitted: 120 }]);
   step("overview, performance (filters), time series, period comparison, URL inspection and sitemaps work");
+
+  // Generative AI scope (AI Overviews, AI Mode, Discover AI features)
+  const gen = await call(client, "get_performance", { siteUrl: site, startDate: "2026-09-01", endDate: "2026-09-30", scope: "generativeAi" });
+  assert.ok(!gen.isError, gen.text);
+  assert.equal(mock.state.lastQuery.scope, "generativeAi");
+  assert.deepEqual(mock.state.lastQuery.dimensions, ["page"]);
+  assert.equal(gen.data.scope, "generativeAi");
+  assert.deepEqual(gen.data.rows[0], { page: "https://cliente.es/guia/", clicks: 9, impressions: 300, ctr: 3 });
+  const genOv = await call(client, "get_site_overview", { siteUrl: site, startDate: "2026-09-01", endDate: "2026-09-30", scope: "generativeAi" });
+  assert.deepEqual(genOv.data.current, { clicks: 12, impressions: 600, ctr: 2 });
+  assert.ok(!("position" in genOv.data.change));
+  const genSeries = await call(client, "get_performance_over_time", { siteUrl: site, startDate: "2026-09-01", endDate: "2026-09-30", scope: "generativeAi" });
+  assert.deepEqual(genSeries.data.series[0], { period: "2026-09-07", clicks: 1, impressions: 50, ctr: 2 });
+  const genCmp = await call(client, "compare_periods", { siteUrl: site, dimension: "page", startDate: "2026-09-01", endDate: "2026-09-30", orderBy: "clicks_gained", scope: "generativeAi" });
+  assert.ok(!genCmp.isError, genCmp.text);
+  assert.equal(genCmp.data.matched, 1);
+  assert.ok(genCmp.data.rows.every((r) => !("positionDelta" in r)));
+  const genPos = await call(client, "compare_periods", { siteUrl: site, dimension: "page", orderBy: "position_worse", scope: "generativeAi" });
+  assert.match(genPos.text, /no position data/);
+  const genQuery = await call(client, "get_performance", { siteUrl: site, dimensions: ["query"], scope: "generativeAi" });
+  assert.ok(genQuery.isError);
+  assert.match(genQuery.text, /does not support the query dimension/);
+  const plain = await call(client, "get_performance", { siteUrl: site, startDate: "2026-09-01", endDate: "2026-09-30" });
+  assert.ok(!("scope" in mock.state.lastQuery));
+  assert.ok(!plain.isError);
+  step("generative AI scope: page/date/totals/comparison without position, query rejected, classic queries unchanged");
 
   const denied = await call(client, "get_performance", { siteUrl: "https://www.example.com/" });
   assert.ok(denied.isError);

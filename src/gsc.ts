@@ -67,7 +67,7 @@ export class GscClient {
   }
 
   listSites() {
-    return this.request<{ siteEntry?: { siteUrl: string; permissionLevel: string }[] }>("webmasters", "/webmasters/v3/sites");
+    return this.request<{ siteEntry?: SiteEntry[] }>("webmasters", "/webmasters/v3/sites");
   }
 
   query(siteUrl: string, body: SearchAnalyticsRequest) {
@@ -91,6 +91,13 @@ export class GscClient {
   }
 }
 
+/** A property as returned by the Sites API. Platform properties (YouTube, Instagram, TikTok, X) use the "sc-creator-profile:" prefix. */
+export interface SiteEntry {
+  siteUrl: string;
+  permissionLevel: string;
+  platformProperty?: { platform?: string; handle?: string };
+}
+
 export type Dimension = "query" | "page" | "country" | "device" | "date" | "searchAppearance";
 
 export interface Filter {
@@ -109,6 +116,8 @@ export interface SearchAnalyticsRequest {
   rowLimit?: number;
   startRow?: number;
   dataState?: string;
+  /** "generativeAi": only clicks, impressions and CTR from AI Overviews, AI Mode and Discover AI features (no position, no query dimension). */
+  scope?: "generativeAi";
 }
 
 export interface ApiRow {
@@ -116,5 +125,6 @@ export interface ApiRow {
   clicks: number;
   impressions: number;
   ctr: number;
-  position: number;
+  /** Absent in generative AI (scope) responses. */
+  position?: number;
 }

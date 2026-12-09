@@ -95,7 +95,7 @@ Pregúntale cualquier cosa a Claude (por ejemplo, *"lista mis propiedades de Sea
 
 | Herramienta | Para qué sirve |
 |---|---|
-| `list_sites` | Todas las propiedades a las que tiene acceso tu cuenta, con su nivel de permiso |
+| `list_sites` | Todas las propiedades a las que tiene acceso tu cuenta, con su nivel de permiso y tipo — incluidas las **propiedades de plataformas** (YouTube, Instagram, TikTok, X) con plataforma y usuario |
 | `get_site_overview` | Clics, impresiones, CTR y posición de un periodo frente al anterior (o al año pasado) |
 | `get_performance` | Search Analytics completo: por consulta, página, país, dispositivo, fecha y aspecto en búsqueda, con filtros (incluidas regex) |
 | `get_performance_over_time` | Serie temporal por día, semana o mes, de todo el sitio o de una página/consulta |
@@ -103,6 +103,18 @@ Pregúntale cualquier cosa a Claude (por ejemplo, *"lista mis propiedades de Sea
 | `inspect_url` | Inspección de URL: indexación, cobertura, último rastreo, canónica de Google frente a la declarada, rich results |
 | `list_sitemaps` | Sitemaps enviados, fechas, errores y avisos |
 | `auth_status` · `sign_in` · `sign_out` | Ver la cuenta conectada, iniciar sesión o desconectarla |
+
+### Datos de IA generativa (AI Overviews, AI Mode, Discover)
+
+`get_site_overview`, `get_performance`, `get_performance_over_time` y `compare_periods` admiten `scope: "generativeAi"` para obtener solo los clics, impresiones y CTR que llegan desde las funciones de IA generativa de Google: AI Overviews y AI Mode en la Búsqueda, y las funciones de IA de Discover. Se aplican los límites de Google:
+
+- Datos desde el **18 de mayo de 2026**.
+- **Sin posición media** y **sin dimensión ni filtro por consulta**: agrupa por página, país, dispositivo o fecha.
+- Solo `searchType` `web` o `discover`.
+
+Ejemplo: *«¿Qué páginas de rafavillaplana.com reciben más clics desde AI Overviews y AI Mode en los últimos 3 meses?»*
+
+Las propiedades de plataformas (`sc-creator-profile:…`) funcionan en todas las herramientas de Search Analytics, con datos desde el día en que se verificaron.
 
 Por defecto los datos son de los **últimos 28 días completos** (Search Console tiene ~2 días de retraso). Las fechas van en horario del Pacífico, como en la propia herramienta.
 

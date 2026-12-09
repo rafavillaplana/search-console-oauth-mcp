@@ -100,6 +100,7 @@ export function startMockGoogle(port) {
           { siteUrl: "https://www.example.com/", permissionLevel: "siteFullUser" },
           { siteUrl: "sc-domain:cliente.es", permissionLevel: "siteOwner" },
           { siteUrl: "https://nope.com/", permissionLevel: "siteUnverifiedUser" },
+          { siteUrl: "sc-creator-profile:youtube/UC123", permissionLevel: "siteOwner", platformProperty: { platform: "YOUTUBE", handle: "@rafavillaplana" } },
         ],
       });
     }
@@ -113,6 +114,14 @@ export function startMockGoogle(port) {
       const body = JSON.parse(await form(req));
       state.lastQuery = body;
       const dims = body.dimensions ?? [];
+      if (body.scope !== undefined) {
+        // Like Google: generative AI data has no position and no query dimension.
+        if (body.scope !== "generativeAi") return json(res, 400, { error: { code: 400, message: `Invalid scope '${body.scope}'.` } });
+        if (dims.includes("query")) return json(res, 400, { error: { code: 400, message: "The query dimension is not supported for this scope." } });
+        if (!dims.length) return json(res, 200, { rows: [{ clicks: 12, impressions: 600, ctr: 0.02 }] });
+        if (dims[0] === "date") return json(res, 200, { rows: [{ keys: ["2026-09-07"], clicks: 1, impressions: 50, ctr: 0.02 }] });
+        return json(res, 200, { rows: [{ keys: ["https://cliente.es/guia/"], clicks: 9, impressions: 300, ctr: 0.03 }], responseAggregationType: "byPage" });
+      }
       const prev = body.startDate < "2026-09-01";
       if (!dims.length) return json(res, 200, { rows: [prev ? { clicks: 80, impressions: 4000, ctr: 0.02, position: 9 } : { clicks: 100, impressions: 5000, ctr: 0.02, position: 8.04 }] });
       if (dims[0] === "date") {

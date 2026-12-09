@@ -21,6 +21,17 @@ test("rows are flattened with CTR in % and rounded position", () => {
   assert.deepEqual(totals(undefined), { clicks: 0, impressions: 0, ctr: 0, position: 0 });
 });
 
+test("rows without position (generative AI scope) keep position null and sort last", () => {
+  const rows = normalizeRows([{ keys: ["https://x.com/a"], clicks: 4, impressions: 100, ctr: 0.04 }], ["page"]);
+  assert.deepEqual(rows, [{ page: "https://x.com/a", clicks: 4, impressions: 100, ctr: 4, position: null }]);
+  assert.equal(totals(undefined, false).position, null);
+  const sorted = sortRows([{ clicks: 1, impressions: 1, ctr: 1, position: null }, { clicks: 1, impressions: 1, ctr: 1, position: 3 }], "position");
+  assert.equal(sorted[0].position, 3);
+  assert.equal(delta({ clicks: 2, impressions: 10, ctr: 20, position: null }, { clicks: 1, impressions: 5, ctr: 20, position: null })!.position, null);
+  const s = groupSeries([{ date: "2026-09-07", clicks: 1, impressions: 10 }, { date: "2026-09-08", clicks: 1, impressions: 10 }], "week");
+  assert.deepEqual(s, [{ period: "2026-09-07", clicks: 2, impressions: 20, ctr: 10, position: null }]);
+});
+
 test("sorting by position puts best (lowest) first", () => {
   const r = sortRows(
     [

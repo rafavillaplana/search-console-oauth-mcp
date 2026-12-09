@@ -42,14 +42,15 @@ export interface Metrics {
   impressions: number;
   /** Percentage, 2 decimals. */
   ctr: number;
-  position: number;
+  /** null when the API doesn't report position (generative AI scope). */
+  position: number | null;
 }
 
 export const metrics = (r: Pick<ApiRow, "clicks" | "impressions" | "ctr" | "position">): Metrics => ({
   clicks: r.clicks,
   impressions: r.impressions,
   ctr: r2(r.ctr * 100),
-  position: r1(r.position),
+  position: typeof r.position === "number" ? r1(r.position) : null,
 });
 
 /** Turns API rows ({keys:[...]}) into flat objects keyed by dimension name. */
@@ -66,7 +67,8 @@ export type SortKey = "clicks" | "impressions" | "ctr" | "position";
 export function sortRows<T extends Metrics>(rows: T[], by?: SortKey): T[] {
   if (!by) return rows;
   // Better position = lower number.
-  return [...rows].sort((a, b) => (by === "position" ? a.position - b.position : b[by] - a[by]));
+  // Rows without a position (generative AI scope) go last.
+  return [...rows].sort((a, b) => (by === "position" ? (a.position ?? Infinity) - (b.position ?? Infinity) : b[by] - a[by]));
 }
 
 export function delta(cur: Metrics, prev: Metrics | undefined) {
@@ -78,20 +80,24 @@ export function delta(cur: Metrics, prev: Metrics | undefined) {
     impressions: cur.impressions - prev.impressions,
     impressionsPct: pct(cur.impressions, prev.impressions),
     ctr: r2(cur.ctr - prev.ctr),
-    /** Negative = improved (moved up). */
-    position: r1(cur.position - prev.position),
+    /** Negative = improved (moved up). null without position data. */
+    position: cur.position === null || prev.position === null ? null : r1(cur.position - prev.position),
   };
 }
 
 const ZERO: ApiRow = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
 
 /** Totals of a query without dimensions (API returns one row, or none if there is no data). */
-export const totals = (rows: ApiRow[] | undefined): Metrics => metrics(rows?.[0] ?? ZERO);
+export const totals = (rows: ApiRow[] | undefined, withPosition = true): Metrics => {
+  const m = metrics(rows?.[0] ?? ZERO);
+  return withPosition ? m : { ...m, position: null };
+};
 
 /** Groups a daily series into weeks (starting Monday) or months, with impression-weighted position. */
-export function groupSeries(rows: { date: string; clicks: number; impressions: number; position: number }[], by: "day" | "week" | "month") {
-  if (by === "day") return rows.map((r) => ({ period: r.date, ...metricsFrom(r.clicks, r.impressions, r.position * r.impressions) }));
-  const acc = new Map<string, { c: number; i: number; p: number }>();
+export function groupSeries(rows: { date: string; clicks: number; impressions: number; position?: number }[], by: "day" | "week" | "month") {
+  const wp = (r: { impressions: number; position?: number }) => (typeof r.position === "number" ? r.position * r.impressions : null);
+  if (by === "day") return rows.map((r) => ({ period: r.date, ...metricsFrom(r.clicks, r.impressions, wp(r)) }));
+  const acc = new Map<string, { c: number; i: number; p: number | null }>();
   for (const r of rows) {
     let key = r.date.slice(0, 7);
     if (by === "week") {
@@ -101,18 +107,19 @@ export function groupSeries(rows: { date: string; clicks: number; impressions: n
     const a = acc.get(key) ?? { c: 0, i: 0, p: 0 };
     a.c += r.clicks;
     a.i += r.impressions;
-    a.p += r.position * r.impressions;
+    const w = wp(r);
+    a.p = a.p === null || w === null ? null : a.p + w;
     acc.set(key, a);
   }
   return [...acc.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([period, a]) => ({ period, ...metricsFrom(a.c, a.i, a.p) }));
 }
 
-function metricsFrom(clicks: number, impressions: number, weightedPos: number): Metrics {
+function metricsFrom(clicks: number, impressions: number, weightedPos: number | null): Metrics {
   return {
     clicks,
     impressions,
     ctr: impressions ? r2((clicks / impressions) * 100) : 0,
-    position: impressions ? r1(weightedPos / impressions) : 0,
+    position: weightedPos === null ? null : impressions ? r1(weightedPos / impressions) : 0,
   };
 }
 
@@ -144,7 +151,7 @@ export function comparePeriods(current: ApiRow[] | undefined, previous: ApiRow[]
       impressionsDelta: r.current.impressions - prevM.impressions,
       position: status === "lost" ? null : r.current.position,
       positionPrev: status === "new" ? null : prevM.position,
-      positionDelta: status === "both" ? r1(r.current.position - prevM.position) : null,
+      positionDelta: status === "both" && r.current.position !== null && prevM.position !== null ? r1(r.current.position - prevM.position) : null,
     };
   });
 

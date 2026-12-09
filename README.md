@@ -95,7 +95,7 @@ Ask Claude anything (e.g. *"list my Search Console properties"*). The first time
 
 | Tool | What it does |
 |---|---|
-| `list_sites` | Every property your account can access, with its permission level |
+| `list_sites` | Every property your account can access, with its permission level and type — including **platform properties** (YouTube, Instagram, TikTok, X) with platform and handle |
 | `get_site_overview` | Clicks, impressions, CTR and position for a period vs the previous one (or last year) |
 | `get_performance` | Full Search Analytics: by query, page, country, device, date and search appearance, with filters (regex included) |
 | `get_performance_over_time` | Daily, weekly or monthly series for the whole site or a page/query |
@@ -103,6 +103,18 @@ Ask Claude anything (e.g. *"list my Search Console properties"*). The first time
 | `inspect_url` | URL Inspection: index status, coverage, last crawl, Google vs declared canonical, rich results |
 | `list_sitemaps` | Submitted sitemaps, dates, errors and warnings |
 | `auth_status` · `sign_in` · `sign_out` | See the connected account, sign in, or disconnect |
+
+### Generative AI data (AI Overviews, AI Mode, Discover)
+
+`get_site_overview`, `get_performance`, `get_performance_over_time` and `compare_periods` accept `scope: "generativeAi"` to get only the clicks, impressions and CTR coming from Google's generative AI features: AI Overviews and AI Mode in Search, and AI features in Discover. Google's limits apply:
+
+- Data from **May 18, 2026** onwards.
+- **No average position** and **no query dimension or query filter** — group by page, country, device or date.
+- Only `searchType` `web` or `discover`.
+
+Example: *"Which pages of rafavillaplana.com get the most clicks from AI Overviews and AI Mode in the last 3 months?"*
+
+Platform properties (`sc-creator-profile:…`) work in every Search Analytics tool, with data from the day they were verified.
 
 By default data covers the **last 28 complete days** (Search Console lags ~2 days). Dates are Pacific Time, as in Search Console itself.
 
